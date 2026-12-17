@@ -31,10 +31,20 @@ app.use(
 );
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Port
 const MYPORT = process.env.PORT || 4002;
+
+// Root route
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Welcome to SkillBridge API",
+    status: "Server is running",
+  });
+});
 
 // Health check
 app.get("/api/v1/health", (req, res) => {
@@ -54,7 +64,7 @@ app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1/mpesa", paymentRoutes);
 app.use("/api/v1/daraja", darajaRoutes);
 
-// Handle unknown routes
+// Handle unknown routes (keep this LAST)
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -72,7 +82,7 @@ const startServer = async () => {
     console.log("MongoDB connected successfully.");
 
     app.listen(MYPORT, () => {
-      console.log(`Server running on port ${MYPORT}`);
+      console.log(`SkillBridge server running on port ${MYPORT}`);
     });
 
   } catch (error) {
