@@ -24,7 +24,7 @@ app.use(
   cors({
     origin: [
       "http://localhost:5173",
-      "https://skill-bridge-murex.vercel.app",
+      "https://skill-1-7241.onrender.com/",
     ],
     credentials: true,
   })
