@@ -1,6 +1,7 @@
 import express from "express";
 import {
     changeAvatar,
+    changePassword,
     checkCookie,
     getUserData,
     jobDetails,
@@ -22,10 +23,15 @@ router.get("/user-details",
     getUserData);
 router.post("/logout", logoutUser);
 //change avatar
-router.patch("/change-avatar", 
+router.patch("/change-avatar",
     authMiddleware.verifyToken,
     upload.single("image"),
     changeAvatar);
+
+//change password
+router.patch("/change-password",
+    authMiddleware.verifyToken,
+    changePassword);
 
 //fetch job details
 router.get("/job-details/:id", jobDetails);

@@ -1,49 +1,65 @@
-
 import axios from "axios";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { authActions } from "../../../store/auth";
+import { ROLE_HOME } from "../../components/PublicRoute";
 
 const Login = () => {
-
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+
     const redirect = useNavigate();
+    const location = useLocation();
     const backendLink = useSelector((state) => state.prod.link);
     const dispatch = useDispatch();
 
+    // Show the "please log in" message sent by ProtectedRoute
+    useEffect(() => {
+        if (location.state?.message) {
+            toast.error(location.state.message, { id: "login-required" });
+            // clear it so it doesn't repeat on refresh
+            redirect(location.pathname, { replace: true, state: null });
+        }
+    }, [location, redirect]);
+
     const userLogin = async (e) => {
         e.preventDefault();
-        try {
-            const userData = { email, password };
-            const response = await axios.post(`${backendLink}/api/v1/auth/login`, userData, {
-                withCredentials: true
-            });
 
-            dispatch(authActions.login());
-            //redirect to specific dashbaord
-            switch (response.data.user) {
-                case "admin":
-                    redirect("/admin");
-                    break;
-                case "employer":
-                    redirect("/employer");
-                    break;
-                case "jobseeker":
-                    redirect("/job-seeker");
-                    break;
-                default:
-                    redirect("/login");
-                    break;
-            }
-            //console.log(response.data.user);
-            toast.success(response.data.message);
-        } catch (error) {
-            toast.error(error.response.data.message);
+        if (!email.trim() || !password) {
+            toast.error("Please fill in your email and password");
+            return;
         }
-    }
+
+        setSubmitting(true);
+        try {
+            // 1. Log in (the server sets the sBridge cookie)
+            const response = await axios.post(
+                `${backendLink}/api/v1/auth/login`,
+                { email, password },
+                { withCredentials: true }
+            );
+
+            // 2. The server returns the user object (with role)
+            const user = response.data.user;
+
+            // 3. Save the user in Redux
+            dispatch(authActions.login(user));
+
+            toast.success(response.data.message);
+
+            // 4. Go to the dashboard for that role
+            redirect(ROLE_HOME[user.role] || "/", { replace: true });
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message || "Something went wrong"
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     return (
         <div className="container my-5">
@@ -77,7 +93,7 @@ const Login = () => {
                                     </p>
                                 </div>
 
-                                <form onSubmit={userLogin}>
+                                <form onSubmit={userLogin} noValidate>
                                     <div className="mb-3">
                                         <label htmlFor="email" className="form-label">
                                             Email Address
@@ -120,8 +136,9 @@ const Login = () => {
                                     <button
                                         type="submit"
                                         className="btn btn-primary w-100"
+                                        disabled={submitting}
                                     >
-                                        Login
+                                        {submitting ? "Logging in..." : "Login"}
                                     </button>
 
                                     <div className="text-center mt-4">

@@ -1,21 +1,23 @@
-
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.css";
 
 import { useEffect, useState } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import axios from "axios";
-import toast, { Toaster } from "react-hot-toast";
+import { Toaster } from "react-hot-toast";
 
 import { useDispatch, useSelector } from "react-redux";
 import { authActions } from "../store/auth.js";
+
+// Route guards
+import ProtectedRoute from "./components/ProtectedRoutes.jsx";
+import PublicRoute from "./components/PublicRoute.jsx";
 
 // Layouts
 import PublicLayout from "./layout/Public.jsx";
 import AdminLayout from "./layout/AdminLayout.jsx";
 import EmployerLayout from "./layout/EmployerLayout.jsx";
 import JobSeekerlayout from "./layout/JobSeekerLayout.jsx";
-
 
 // Public Pages
 import Home from "./pages/Home/Home";
@@ -43,6 +45,7 @@ import JobList from "./pages/employer/JobList.jsx";
 import Applicants from "./pages/employer/Applicants.jsx";
 import JobPost from "./pages/employer/JobPost.jsx";
 import EmployerSettings from "./pages/employer/EmployerSettings.jsx";
+import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
 
 // Job Seeker Pages
 import JobSeekerdashboard from "./pages/jobseeker/Dashboard.jsx";
@@ -50,26 +53,20 @@ import JobSeekerApplication from "./pages/jobseeker/Applications.jsx";
 import SeekerHelp from "./pages/jobseeker/Help.jsx";
 import SeekerSettings from "./pages/jobseeker/Settings.jsx";
 import Skills from "./pages/jobseeker/Skills.jsx";
-import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
-
 
 function App() {
-
   const backendLink = useSelector((state) => state.prod.link);
   const dispatch = useDispatch();
 
   const [loading, setLoading] = useState(true);
 
-  // Check authentication cookie
+  // Ask the server who is logged in (runs on every page load/refresh)
   useEffect(() => {
-
-    const checkCookie = async () => {
+    const checkAuth = async () => {
       try {
         const response = await axios.get(
           `${backendLink}/api/v1/auth/user-details`,
-          {
-            withCredentials: true
-          }
+          { withCredentials: true }
         );
 
         if (response.data.success) {
@@ -77,26 +74,17 @@ function App() {
         } else {
           dispatch(authActions.logout());
         }
-
       } catch (error) {
-
-        dispatch(authActions.logout());
-
-        console.log(
-          //error.response?.data?.message || error.message
-        );
-
+        dispatch(authActions.logout()); // clears any stale state
       } finally {
         setLoading(false);
       }
     };
 
-    checkCookie();
-
+    checkAuth();
   }, [backendLink, dispatch]);
 
-
-  // Wait for authentication check
+  // Wait for authentication check before rendering any route
   if (loading) {
     return (
       <div className="d-flex justify-content-center align-items-center vh-100">
@@ -107,14 +95,12 @@ function App() {
     );
   }
 
-
   return (
     <div>
-      <Toaster />
+      <Toaster position="top-center" />
 
       <Routes>
-
-        {/* Public Routes */}
+        {/* Public Routes (open to everyone) */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/all-jobs" element={<AllJobs />} />
@@ -122,15 +108,17 @@ function App() {
           <Route path="/contact-us" element={<Contact />} />
           <Route path="/job-details/:id" element={<JobDetails />} />
 
-          {/* Authentication Routes */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/job-seekers" element={<JobSeeker />} />
-          <Route path="/employers" element={<EmployerSignup />} />
+          {/* Authentication Routes (logged-out visitors only) */}
+          <Route element={<PublicRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/job-seekers" element={<JobSeeker />} />
+            <Route path="/employers" element={<EmployerSignup />} />
+          </Route>
         </Route>
 
-
-        {/* Admin Routes */}
+        {/* Admin Routes (admins only) */}
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="job-seekers" element={<AdminJobSeeker />} />
@@ -138,20 +126,22 @@ function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="jobs" element={<Jobs />} />
           </Route>
+        </Route>
 
-
-        {/* Employer Routes */}
+        {/* Employer Routes (employers only) */}
+        <Route element={<ProtectedRoute allowedRoles={["employer"]} />}>
           <Route path="/employer" element={<EmployerLayout />}>
             <Route index element={<EmployerDashboard />} />
             <Route path="jobs" element={<JobList />} />
             <Route path="applicants" element={<Applicants />} />
             <Route path="post-job" element={<JobPost />} />
             <Route path="settings" element={<EmployerSettings />} />
-            <Route path="edit-job/:id" element={ <JobDetailsEditPage /> } />
+            <Route path="edit-job/:id" element={<JobDetailsEditPage />} />
           </Route>
+        </Route>
 
-
-        {/* Job Seeker Routes */}
+        {/* Job Seeker Routes (job seekers only) */}
+        <Route element={<ProtectedRoute allowedRoles={["jobseeker"]} />}>
           <Route path="/job-seeker" element={<JobSeekerlayout />}>
             <Route index element={<JobSeekerdashboard />} />
             <Route path="applications" element={<JobSeekerApplication />} />
@@ -159,7 +149,10 @@ function App() {
             <Route path="settings" element={<SeekerSettings />} />
             <Route path="help" element={<SeekerHelp />} />
           </Route>
+        </Route>
 
+        {/* Unknown URLs */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
   );
